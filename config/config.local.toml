@@ -1,0 +1,71 @@
+# Template Service Configuration
+# Format: TOML
+
+production = false
+version = "v0.1.0-local"
+
+# --------------------------------
+# 📝 Service Configuration
+# --------------------------------
+
+[service.logger]
+level = "debug"            # "debug" "info" "warn" "error"
+tag = "template-service"
+stdout = true              # Display logs in console (for local development)
+use_ecs = false            # Use ECS format for Elastic Stack (set true if needed)
+enable_apm = false         # Enable Elastic APM (set true if needed)
+enable_caller = true       # Include caller information in logs
+stacktrace_min = "error"   # Minimum level for stack trace ("error" is recommended)
+
+[service.logger.sampling]
+enable = false
+tick = "1s"
+first = 100
+thereafter = 100
+
+[service.logger.file]
+enable = true
+filename = "./template.log"   # Log file path (date will be added dynamically)
+reopen_sig = []               # Signals for reopening file (optional)
+dir = "./log"
+
+[service.logger.logstash]
+enable = false
+host = "127.0.0.1"
+port = "5000"
+queue_size = 100
+dial_timeout = "2s"
+drop_on_full = false
+
+# --------------------------------
+# 🌐 Server Configurations
+# --------------------------------
+
+[server.rest]
+host = "0.0.0.0"
+port = 8081
+internal_port = 8080   # Internal health/metrics endpoint
+
+[server.grpc]
+host = "0.0.0.0"
+port = 8082
+
+# --------------------------------
+# 🗄️  Database Configurations
+# --------------------------------
+
+[database.write_postgres]
+host = "localhost"
+port = 5432
+user = "postgres"
+password = "postgres"
+name = "template_db"
+ssl_mode = "disable"   # "disable", "require", "verify-ca", "verify-full"
+
+[database.read_postgres]
+host = "localhost"
+port = 5432
+user = "postgres"
+password = "postgres"
+name = "template_db"
+ssl_mode = "disable"

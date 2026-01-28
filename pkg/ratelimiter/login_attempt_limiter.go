@@ -69,12 +69,6 @@ type LoginAttemptLimiter struct {
 
 type LoginAttemptType string
 
-const (
-	LoginAttemptTypeOrganization LoginAttemptType = "org"
-	LoginAttemptTypeUser         LoginAttemptType = "user"
-	LoginAttemptTypeOTP          LoginAttemptType = "otp"
-)
-
 // ------------------------------------------------------------
 // Configuration
 // ------------------------------------------------------------
