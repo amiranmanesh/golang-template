@@ -1,0 +1,76 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+dist/
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+coverage.html
+coverage.txt
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Dependency directories
+vendor/
+
+# IDE specific files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Log files
+*.log
+logs/
+tmp/
+temp/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Build output
+build/
+release/
+
+# Config files (if they contain secrets)
+config/local.yaml
+config/production.yaml
+config/*.secret.yaml
+
+# Migration files (if auto-generated)
+# migrations/*.sql
+
+# Docker
+docker-compose.override.yml
+
+# Air live reload
+.air.toml
+tmp/
+
+# Documentation build
+docs/_build/
+docs/.build/
+
+# Static assets (if generated)
+static/build/
+
+# Test cache
+.test_cache/
