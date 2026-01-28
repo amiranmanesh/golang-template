@@ -8,9 +8,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"template/app"
@@ -26,8 +23,12 @@ func exampleRepositoryUsage() {
 
 	// 2. Initialize application context
 	appCtx := app.InitAppContext()
+	appCtx.SetShutdownTimeout(30 * time.Second)
 
-	// 3. Initialize repository manager
+	// 3. Initialize shutdown coordinator
+	shutdownCoordinator := app.NewShutdownCoordinator()
+
+	// 4. Initialize repository manager
 	log.Println("🔧 Initializing database connections...")
 	repoManager, err := repository.NewManager(&config.Cfg)
 	if err != nil {
@@ -35,7 +36,17 @@ func exampleRepositoryUsage() {
 	}
 	log.Println("✅ Database connections established")
 
-	// 4. Perform initial health check
+	// Register repository manager for shutdown
+	shutdownCoordinator.Register("Repository Manager", app.ShutdownPriorityDatabase, func(ctx context.Context) error {
+		log.Println("⏳ Closing database connections...")
+		if err := repoManager.Shutdown(ctx); err != nil {
+			return fmt.Errorf("repository shutdown error: %w", err)
+		}
+		log.Println("✅ All database connections closed")
+		return nil
+	})
+
+	// 5. Perform initial health check
 	ctx := context.Background()
 	if err := repoManager.HealthCheck(ctx); err != nil {
 		log.Printf("⚠️  Warning: Initial health check failed: %v", err)
@@ -43,8 +54,20 @@ func exampleRepositoryUsage() {
 		log.Println("✅ All databases healthy")
 	}
 
-	// 5. Create job group for background tasks
+	// 6. Create job group for background tasks
 	jobGroup := lifecycle.NewJobGroup(appCtx.BaseCtx)
+
+	// Register job group for shutdown
+	shutdownCoordinator.Register("Background Jobs", app.ShutdownPriorityBackgroundJobs, func(ctx context.Context) error {
+		log.Println("⏳ Stopping background jobs...")
+		jobGroup.Cancel()
+
+		if err := jobGroup.Wait(ctx); err != nil {
+			return fmt.Errorf("jobs shutdown timeout: %w", err)
+		}
+		log.Println("✅ All background jobs stopped")
+		return nil
+	})
 
 	// Example background job: Periodic health checks
 	jobGroup.Go("health-checker", func(ctx context.Context) {
@@ -193,42 +216,26 @@ func exampleRepositoryUsage() {
 		}
 	})
 
-	// 6. Setup graceful shutdown
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
-
+	// 7. Setup graceful shutdown signal handling
 	log.Println("🚀 Application running... Press Ctrl+C to stop")
 
-	// Wait for shutdown signal
-	sig := <-sigChan
-	log.Printf("🛑 Received signal: %v - Starting graceful shutdown...", sig)
+	// Wait for shutdown signal (blocks here)
+	sig := appCtx.WaitForShutdownSignal()
+	log.Printf("🛑 Received signal: %v - Starting coordinated shutdown...", sig)
 
-	// Cancel application context (stops all jobs)
-	jobGroup.Cancel()
-
-	// Wait for jobs to finish with timeout
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Execute coordinated shutdown
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), appCtx.GetShutdownTimeout())
 	defer cancel()
 
-	log.Println("⏳ Waiting for background jobs to finish...")
-	if err := jobGroup.Wait(shutdownCtx); err != nil {
-		log.Printf("⚠️  Jobs shutdown timeout: %v", err)
+	if err := shutdownCoordinator.Shutdown(shutdownCtx); err != nil {
+		log.Printf("⚠️  Shutdown completed with errors: %v", err)
 	} else {
-		log.Println("✅ All background jobs stopped")
+		log.Println("✅ Graceful shutdown complete")
 	}
 
-	// Shutdown repository manager
-	log.Println("⏳ Closing database connections...")
-	if err := repoManager.Shutdown(shutdownCtx); err != nil {
-		log.Printf("⚠️  Repository shutdown error: %v", err)
-	} else {
-		log.Println("✅ All database connections closed")
-	}
-
-	// Shutdown application context
+	// Final cleanup
 	appCtx.Shutdown()
-
-	log.Println("✅ Graceful shutdown complete")
+	log.Println("👋 Application stopped")
 }
 
 // Note: This is an example file showing integration patterns.

@@ -190,6 +190,7 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	}
 
 	var errs []error
+	shutdownStart := time.Now()
 
 	// Close PostgreSQL Write connection
 	if m.postgresWrite != nil {
@@ -205,24 +206,35 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 		}
 	}
 
-	// Close Redis connection
+	// Close Redis connection (this will also affect Redsync)
 	if m.redis != nil {
 		if err := m.redis.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("redis shutdown error: %w", err))
 		}
 	}
 
+	// Note: Redsync doesn't need explicit closing as it uses Redis client
+	// The Redis client closure above handles the underlying connection
+
 	// Close MongoDB connection
 	if m.mongodb != nil {
-		if err := m.mongodb.Close(ctx); err != nil {
+		// MongoDB needs context for graceful shutdown
+		mongoCtx := ctx
+		if mongoCtx == nil {
+			mongoCtx = context.Background()
+		}
+
+		if err := m.mongodb.Close(mongoCtx); err != nil {
 			errs = append(errs, fmt.Errorf("mongodb shutdown error: %w", err))
 		}
 	}
 
 	m.closed = true
 
+	shutdownDuration := time.Since(shutdownStart)
+
 	if len(errs) > 0 {
-		return fmt.Errorf("shutdown errors: %v", errs)
+		return fmt.Errorf("shutdown completed in %v with errors: %v", shutdownDuration, errs)
 	}
 
 	return nil
