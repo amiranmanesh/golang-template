@@ -22,10 +22,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Note: embed path is relative to the package directory (cmd/)
-// Since migrations is in project root, we use ../migrations
+// embeddedMigrations would require migrations to be in cmd/ subdirectory
+// For now, use file-based migrations with --dir flag
+// To use embedded migrations, move migrations folder under cmd/ or create separate migration package
 //
-//go:embed ../migrations/postgres/*.sql
+// Example if migrations were in cmd/migrations/:
+// //go:embed migrations/*.sql
+// var embeddedMigrations embed.FS
+
 var embeddedMigrations embed.FS
 
 var (

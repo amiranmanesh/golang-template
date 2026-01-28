@@ -93,16 +93,45 @@ type GRPCConfig struct {
 type DatabaseConfig struct {
 	WPostgres PostgresConfig `toml:"write_postgres"`
 	RPostgres PostgresConfig `toml:"read_postgres"`
+	Redis     RedisConfig    `toml:"redis"`
+	MongoDB   MongoDBConfig  `toml:"mongodb"`
 }
 
 // PostgresConfig represents PostgreSQL database configuration
 type PostgresConfig struct {
-	Host     string `toml:"host" validate:"required"`
-	Port     int    `toml:"port" validate:"required,min=1,max=65535"`
-	User     string `toml:"user" validate:"required"`
-	Password string `toml:"password" validate:"required"`
-	Name     string `toml:"name" validate:"required"`
-	SSLMode  string `toml:"ssl_mode"`
+	Host            string `toml:"host" validate:"required"`
+	Port            int    `toml:"port" validate:"required,min=1,max=65535"`
+	User            string `toml:"user" validate:"required"`
+	Password        string `toml:"password" validate:"required"`
+	Name            string `toml:"name" validate:"required"`
+	SSLMode         string `toml:"ssl_mode"`
+	MaxOpenConns    int    `toml:"max_open_conns"`
+	MaxIdleConns    int    `toml:"max_idle_conns"`
+	ConnMaxLifetime string `toml:"conn_max_lifetime"`
+	ConnMaxIdleTime string `toml:"conn_max_idle_time"`
+}
+
+// RedisConfig represents Redis configuration
+type RedisConfig struct {
+	Host         string `toml:"host" validate:"required"`
+	Port         int    `toml:"port" validate:"required,min=1,max=65535"`
+	Password     string `toml:"password"`
+	DB           int    `toml:"db"`
+	PoolSize     int    `toml:"pool_size"`
+	MinIdleConns int    `toml:"min_idle_conns"`
+	DialTimeout  string `toml:"dial_timeout"`
+	ReadTimeout  string `toml:"read_timeout"`
+	WriteTimeout string `toml:"write_timeout"`
+}
+
+// MongoDBConfig represents MongoDB configuration
+type MongoDBConfig struct {
+	URI            string `toml:"uri" validate:"required"`
+	Database       string `toml:"database" validate:"required"`
+	MaxPoolSize    int    `toml:"max_pool_size"`
+	MinPoolSize    int    `toml:"min_pool_size"`
+	ConnectTimeout string `toml:"connect_timeout"`
+	SocketTimeout  string `toml:"socket_timeout"`
 }
 
 // Validate validates the configuration struct

@@ -49,6 +49,13 @@ All packages in this directory have **ZERO** dependencies on the project. They c
 │   └── version.go         # Version command
 ├── config/                # Configuration files
 ├── internal/              # Internal application code
+│   └── repository/        # Database repository layer
+│       ├── interfaces.go       # Repository interfaces
+│       ├── manager.go          # Repository manager with graceful shutdown
+│       └── database/
+│           ├── postgres/       # PostgreSQL implementation
+│           ├── redis/          # Redis implementation
+│           └── mongodb/        # MongoDB implementation
 ├── migrations/            # Database migrations
 ├── pkg/                   # Independent, reusable packages
 ├── src/                   # Application source code
@@ -144,6 +151,64 @@ Configuration can be provided via:
 - Config file: `--config path/to/config.yaml`
 - Environment variables
 - Command-line flags
+
+## 🗄️ Database Repository Layer
+
+The template includes a comprehensive repository layer with support for multiple databases and graceful shutdown.
+
+### Supported Databases
+- **PostgreSQL** - With read/write separation and connection pooling
+- **Redis** - Full feature set (strings, hashes, sets, sorted sets)
+- **MongoDB** - With connection pooling and typed collections
+
+### Quick Start
+
+```go
+import (
+    "template/config"
+    "template/internal/repository"
+)
+
+// Initialize repository manager
+repoManager, err := repository.NewManager(&config.Cfg)
+if err != nil {
+    log.Fatal(err)
+}
+defer repoManager.Shutdown(context.Background())
+
+// Use PostgreSQL
+pg := repoManager.Postgres()
+row := pg.QueryRow(ctx, "SELECT * FROM users WHERE id = $1", userID)
+
+// Use Redis
+redis := repoManager.Redis()
+err = redis.Set(ctx, "session:"+sessionID, userData, 1*time.Hour)
+
+// Use MongoDB
+mongo := repoManager.MongoDB()
+collection := mongo.GetCollection("users")
+
+// Use Redsync (Distributed Locking)
+redsync := repoManager.Redsync()
+lock := redsync.NewLock("my-resource")
+if err := lock.Lock(ctx); err == nil {
+    defer lock.Unlock(ctx)
+    // Do work while holding distributed lock
+}
+```
+
+### Features
+- ✅ Connection pooling for all databases
+- ✅ Graceful shutdown with timeout support
+- ✅ Health checks
+- ✅ Context-aware operations
+- ✅ Read/Write separation for PostgreSQL
+- ✅ **Distributed locking with Redsync**
+- ✅ Thread-safe access
+- ✅ Automatic cleanup on errors
+
+📚 **Full Documentation**: See [internal/repository/README.md](internal/repository/README.md)  
+🔒 **Redsync Guide**: See [internal/repository/database/redsync/README.md](internal/repository/database/redsync/README.md)
 
 ## 📝 Package Usage Examples
 
