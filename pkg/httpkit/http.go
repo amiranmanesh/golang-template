@@ -5,10 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"hubchain/pkg/customerrors"
-	"hubchain/pkg/errkit"
-	"hubchain/pkg/logger"
-
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -19,7 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/a-sabzian/errors"
+	"errors"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"go.elastic.co/apm"
@@ -91,21 +88,14 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 	payloadStr := ""
 	respStr := ""
 	statusCode := 0
-	defer func() {
-		logger.Debug(ctx,
-			"http_call_summary",
-			fmt.Sprintf(" url: %s ", url),
-			fmt.Sprintf(" method: %s ", verb),
-			fmt.Sprintf(" request_body: %s ", payloadStr),
-			fmt.Sprintf(" response_body: %s ", respStr),
-			fmt.Sprintf(" status: %d ", statusCode),
-		)
-	}()
+	// Note: Logging removed to eliminate pkg dependency. Implement logging at caller level if needed.
+	_ = payloadStr
+	_ = respStr
+	_ = statusCode
 
 	// Add the query parameters to the URL.
 	parsedURL, err := neturl.Parse(url)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -119,7 +109,6 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 
 	payload, err := json.Marshal(body)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 	payloadStr = string(payload)
@@ -128,13 +117,11 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 
 	err = beforeRequest(string(payload))
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, verb, url, payloadBytes)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -176,8 +163,6 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 			serviceCallsCounter.WithLabelValues(host, fmt.Sprintf(" %d", http.StatusRequestTimeout)).Inc()
 		}
 
-		err = errkit.EnsureStack(err)
-
 		return "", 0, err
 	}
 	if resp != nil {
@@ -188,13 +173,11 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 
 	respBodyRaw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
 	err = afterRequest(string(respBodyRaw), resp.StatusCode)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -209,20 +192,19 @@ func RequestWithClosures(ctx context.Context, url string, verb string, body inte
 	// todo: fix error handling
 	marshalErr := json.Unmarshal(respBodyRaw, &response)
 	if marshalErr != nil {
-		marshalErr = errkit.EnsureStack(marshalErr)
 		return string(respBodyRaw), resp.StatusCode, marshalErr
 	}
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusAccepted {
 		switch resp.StatusCode {
 		case 401:
-			err = customerrors.HTTPStatusUnauthorized.New()
+			err = errors.New("HTTP 401 Unauthorized")
 			return string(respBodyRaw), resp.StatusCode, err
 		case 403:
-			err = customerrors.HTTPStatusForbidden.New()
+			err = errors.New("HTTP 403 Forbidden")
 			return string(respBodyRaw), resp.StatusCode, err
 		default:
-			err = customerrors.HTTPStatusNotOK.New()
+			err = errors.New("HTTP status not OK")
 			return string(respBodyRaw), resp.StatusCode, err
 		}
 	}
@@ -239,21 +221,14 @@ func UrlEncodedRequestWithClosures(ctx context.Context, url string, body map[str
 	payloadStr := ""
 	respStr := ""
 	statusCode := 0
-	defer func() {
-		logger.Debug(ctx,
-			"http_call_summary",
-			fmt.Sprintf(" url: %s ", url),
-			fmt.Sprintf(" method: %s ", HttpMethod.POST),
-			fmt.Sprintf(" request_body: %s ", payloadStr),
-			fmt.Sprintf(" response_body: %s ", respStr),
-			fmt.Sprintf(" status: %d", statusCode),
-		)
-	}()
+	// Note: Logging removed to eliminate pkg dependency. Implement logging at caller level if needed.
+	_ = payloadStr
+	_ = respStr
+	_ = statusCode
 
 	// Add the query parameters to the URL.
 	parsedURL, err := neturl.Parse(url)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 	url = parsedURL.String()
@@ -270,13 +245,11 @@ func UrlEncodedRequestWithClosures(ctx context.Context, url string, body map[str
 	rawRequest := data.Encode()
 	err = beforeRequest(rawRequest)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, HttpMethod.POST, url, strings.NewReader(data.Encode()))
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -308,8 +281,6 @@ func UrlEncodedRequestWithClosures(ctx context.Context, url string, body map[str
 			serviceCallsCounter.WithLabelValues(host, fmt.Sprintf(" %d", http.StatusRequestTimeout)).Inc()
 		}
 
-		err = errkit.EnsureStack(err)
-
 		return "", 0, err
 	}
 	if resp != nil {
@@ -320,13 +291,11 @@ func UrlEncodedRequestWithClosures(ctx context.Context, url string, body map[str
 
 	reponseBodyRaw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
 	err = afterRequest(string(reponseBodyRaw), resp.StatusCode)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -341,12 +310,11 @@ func UrlEncodedRequestWithClosures(ctx context.Context, url string, body map[str
 	// todo: fix error handling
 	marshalErr := json.Unmarshal(reponseBodyRaw, &response)
 	if marshalErr != nil {
-		marshalErr = errkit.EnsureStack(marshalErr)
 		return string(reponseBodyRaw), resp.StatusCode, marshalErr
 	}
 
 	if resp.StatusCode != 200 {
-		err = customerrors.HTTPStatusNotOK.New()
+		err = errors.New("HTTP status not 200")
 		return string(reponseBodyRaw), resp.StatusCode, err
 	}
 
@@ -388,7 +356,6 @@ func MultiPartRequest(ctx context.Context, url string, body map[string]interface
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, &buffer)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return err
 	}
 
@@ -414,18 +381,16 @@ func MultiPartRequest(ctx context.Context, url string, body map[string]interface
 
 	resp, err := getClient().Do(req)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return err
 	}
 	defer resp.Body.Close()
 
 	jsonDataFromHttp, err := io.ReadAll(resp.Body)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return err
 	}
 
-	logger.Debug(ctx, "response: "+string(jsonDataFromHttp))
+	// Note: Logging removed to eliminate pkg dependency. Implement logging at caller level if needed.
 	_ = resp.StatusCode
 
 	if span != nil {
@@ -437,13 +402,12 @@ func MultiPartRequest(ctx context.Context, url string, body map[string]interface
 	// todo: fix error handling
 	marshalErr := json.Unmarshal(jsonDataFromHttp, &response)
 	if marshalErr != nil {
-		err = errkit.EnsureStack(err)
 		return marshalErr
 	}
 
 	if resp.StatusCode != 200 {
 		err = errors.New("resp.StatusCode != 200")
-		return
+		return err
 	}
 
 	return nil
@@ -462,21 +426,14 @@ func FormDataRequestWithClosures(
 	payloadStr := ""
 	respStr := ""
 	statusCode := 0
-	defer func() {
-		logger.Debug(ctx,
-			"http_call_summary",
-			fmt.Sprintf(" url: %s ", url),
-			fmt.Sprintf(" method: %s ", HttpMethod.POST),
-			fmt.Sprintf(" request_body: %s ", payloadStr),
-			fmt.Sprintf(" response_body: %s ", respStr),
-			fmt.Sprintf(" status: %d ", statusCode),
-		)
-	}()
+	// Note: Logging removed to eliminate pkg dependency. Implement logging at caller level if needed.
+	_ = payloadStr
+	_ = respStr
+	_ = statusCode
 
 	// Add the query parameters to the URL.
 	parsedURL, err := neturl.Parse(url)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 	// url = parsedURL.String()
@@ -489,7 +446,6 @@ func FormDataRequestWithClosures(
 	var kvPairs []string
 	for k, v := range form {
 		if err := writer.WriteField(k, v); err != nil {
-			err = errkit.EnsureStack(err)
 			return "", 0, err
 		}
 		kvPairs = append(kvPairs, fmt.Sprintf(`%s="%s"`, k, v))
@@ -498,13 +454,11 @@ func FormDataRequestWithClosures(
 
 	rawForLog := strings.Join(kvPairs, "&")
 	if err := beforeRequest(rawForLog); err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, HttpMethod.POST, url, &buf)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 
@@ -539,7 +493,6 @@ func FormDataRequestWithClosures(
 		if os.IsTimeout(err) {
 			serviceCallsCounter.WithLabelValues(host, fmt.Sprintf(" %d", http.StatusRequestTimeout)).Inc()
 		}
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 	if resp != nil {
@@ -549,13 +502,11 @@ func FormDataRequestWithClosures(
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		err = errkit.EnsureStack(err)
 		return "", 0, err
 	}
 	rawResp := string(respBytes)
 
 	if err := afterRequest(rawResp, resp.StatusCode); err != nil {
-		err = errkit.EnsureStack(err)
 		return rawResp, resp.StatusCode, err
 	}
 
@@ -568,7 +519,6 @@ func FormDataRequestWithClosures(
 
 	// decode JSON body
 	if unmarshalErr := json.Unmarshal(respBytes, &response); unmarshalErr != nil {
-		unmarshalErr = errkit.EnsureStack(unmarshalErr)
 		return rawResp, resp.StatusCode, unmarshalErr
 	}
 
@@ -577,11 +527,11 @@ func FormDataRequestWithClosures(
 		var cerr error
 		switch resp.StatusCode {
 		case http.StatusUnauthorized:
-			cerr = customerrors.HTTPStatusUnauthorized.New()
+			cerr = errors.New("HTTP 401 Unauthorized")
 		case http.StatusForbidden:
-			cerr = customerrors.HTTPStatusForbidden.New()
+			cerr = errors.New("HTTP 403 Forbidden")
 		default:
-			cerr = customerrors.HTTPStatusNotOK.New()
+			cerr = errors.New("HTTP status not OK")
 		}
 		return rawResp, resp.StatusCode, cerr
 	}

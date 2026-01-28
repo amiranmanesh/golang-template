@@ -3,7 +3,6 @@ module template
 go 1.25.6
 
 require (
-	github.com/a-sabzian/errors v1.0.1
 	github.com/google/uuid v1.6.0
 	github.com/mavihq/persian v0.0.0-20231020110200-3e779b10be51
 	github.com/oschwald/geoip2-golang v1.13.0

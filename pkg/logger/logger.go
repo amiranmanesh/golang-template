@@ -2,10 +2,7 @@ package logger
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"hubchain/pkg/customerrors"
-	"hubchain/pkg/errkit"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -200,11 +197,6 @@ func Error(ctx context.Context, err error, kv ...any) {
 		return
 	}
 
-	var ce *customerrors.CustomError
-	if errors.As(err, &ce) {
-		err = ce.Cause()
-	}
-
 	// ایجاد فیلدهای ECS و APM
 	fields := kvToFields(kv...)
 	fields = append(fields, apmzap.TraceContext(ctx)...)
@@ -310,16 +302,7 @@ func EnsureStackTrace(err error, extraSkipStack ...int) error {
 	if err == nil {
 		return nil
 	}
-	var ce *customerrors.CustomError
-	if errors.As(err, &ce) {
-		return err
-	}
-	if errkit.HasStack(err) {
-		return err
-	}
-	skip := 1
-	if len(extraSkipStack) > 0 {
-		skip += extraSkipStack[0]
-	}
-	return errkit.WithStack(err, skip)
+	// Note: Stack trace functionality removed to eliminate pkg dependencies
+	// If stack trace is needed, implement it at the caller level or use a third-party library
+	return err
 }
