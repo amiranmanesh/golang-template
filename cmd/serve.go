@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"template/app"
 	"time"
 
 	"template/config"
@@ -52,7 +53,7 @@ func serveRun(_ *cobra.Command, _ []string) {
 	}
 
 	// ---- 3️⃣ Root context + JobGroup (Unified lifecycle) ----
-	jobGroup := lifecycle.NewJobGroup(config.GetAppContext().BaseCtx)
+	jobGroup := lifecycle.NewJobGroup(app.GetAppContext().BaseCtx)
 
 	// Main service context
 	ctx := jobGroup.Context()

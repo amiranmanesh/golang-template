@@ -67,7 +67,7 @@ type LoginAttemptLimiter struct {
 	redis RedisClient
 }
 
-type LoginAttemptType string
+type AttemptType string
 
 // ------------------------------------------------------------
 // Configuration
@@ -104,7 +104,7 @@ func NewLoginAttemptLimiter(redis RedisClient) *LoginAttemptLimiter {
 // Returns an error if the account is currently locked.
 func (l *LoginAttemptLimiter) CheckAndIncrementFailedAttempts(
 	ctx context.Context,
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) error {
 	counterKey := l.getAttemptKey(attemptType, identifier)
@@ -159,7 +159,7 @@ func (l *LoginAttemptLimiter) CheckAndIncrementFailedAttempts(
 // Returns isLocked, unlockTime, error.
 func (l *LoginAttemptLimiter) IsLocked(
 	ctx context.Context,
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) (bool, time.Time, error) {
 	lockKey := l.getLockKey(attemptType, identifier)
@@ -186,7 +186,7 @@ func (l *LoginAttemptLimiter) IsLocked(
 // Should be called after a successful login.
 func (l *LoginAttemptLimiter) ResetFailedAttempts(
 	ctx context.Context,
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) {
 	l.redis.Delete(ctx, l.getAttemptKey(attemptType, identifier))
@@ -197,7 +197,7 @@ func (l *LoginAttemptLimiter) ResetFailedAttempts(
 // If the account is already locked, it returns 0.
 func (l *LoginAttemptLimiter) GetRemainingAttempts(
 	ctx context.Context,
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) int {
 	locked, _, _ := l.IsLocked(ctx, attemptType, identifier)
@@ -236,7 +236,7 @@ func (l *LoginAttemptLimiter) getLockDuration(attemptCount int) time.Duration {
 
 // getAttemptKey generates Redis key for attempt counter.
 func (l *LoginAttemptLimiter) getAttemptKey(
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) string {
 	return fmt.Sprintf("login:attempt:%s:%s", attemptType, identifier)
@@ -244,7 +244,7 @@ func (l *LoginAttemptLimiter) getAttemptKey(
 
 // getLockKey generates Redis key for lock timestamp.
 func (l *LoginAttemptLimiter) getLockKey(
-	attemptType LoginAttemptType,
+	attemptType AttemptType,
 	identifier string,
 ) string {
 	return fmt.Sprintf("login:lock:%s:%s", attemptType, identifier)
